@@ -260,7 +260,7 @@ if(!isConfigured){
     form: emptyForm(),
     formError: "",
     txDate: new Date().toISOString().slice(0,10),
-    txType: "supply",
+    txType: "receive",
     selectedPartnerId: "",
     items: [newItem()],
     txNote: "",
@@ -625,8 +625,8 @@ if(!isConfigured){
     return `
       <div class="type-box">
         <span style="font-size:0.85rem; font-weight:700;">거래 유형:</span>
-        <label><input type="radio" name="tx-type" value="supply" ${isSupply?"checked":""}> 우리 약국이 공급 (매출/보냄)</label>
         <label><input type="radio" name="tx-type" value="receive" ${!isSupply?"checked":""}> 우리 약국이 공급받음 (매입/받음)</label>
+        <label><input type="radio" name="tx-type" value="supply" ${isSupply?"checked":""}> 우리 약국이 공급 (매출/보냄)</label>
       </div>
       <div class="partner-info" style="margin-bottom:16px;">
         공급자: <strong>${supplierPharm ? esc(supplierPharm.name) : "(선택 안 됨)"}</strong> &nbsp;|&nbsp; 공급받는자: <strong>${receiverPharm ? esc(receiverPharm.name) : "(선택 안 됨)"}</strong>
