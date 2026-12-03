@@ -262,6 +262,8 @@ if(!isConfigured){
     txDate: new Date().toISOString().slice(0,10),
     txType: "receive",
     selectedPartnerId: "",
+    partnerText: "",
+    customPartner: { ceo:"", phone:"", address:"", register:false },
     items: [newItem()],
     txNote: "",
     txError: "",
@@ -600,10 +602,35 @@ if(!isConfigured){
     `;
   }
 
+  function txSummaryHtml(supplierPharm, receiverPharm){
+    return `공급자: <strong>${supplierPharm ? esc(supplierPharm.name) : "(선택 안 됨)"}</strong> &nbsp;|&nbsp; 공급받는자: <strong>${receiverPharm ? esc(receiverPharm.name) : "(선택 안 됨)"}</strong>`;
+  }
+  function partnerDetailHtml(partner){
+    if(!partner) return "";
+    return `${partner.ceo?`대표자: ${esc(partner.ceo)} &nbsp; `:""}${partner.phone?`전화: ${esc(partner.phone)} &nbsp; `:""}${partner.address?`주소: ${esc(partner.address)}`:""}`;
+  }
+  function refreshPartnerInfo(){
+    const mine = state.pharmacies.find(p => p.id === state.myPharmacyId);
+    const partner = resolvePartner().p;
+    const isSupply = state.txType === "supply";
+    const sum = document.getElementById("tx-summary");
+    if(sum) sum.innerHTML = txSummaryHtml(isSupply ? mine : partner, isSupply ? partner : mine);
+    const det = document.getElementById("tx-partner-detail");
+    if(det){ det.innerHTML = partnerDetailHtml(partner); det.style.display = partner ? "" : "none"; }
+  }
+
+  function resolvePartner(){
+    const dirMatch = state.pharmacies.find(p => p.id === state.selectedPartnerId);
+    const typed = (state.partnerText || "").trim();
+    if(dirMatch && (!typed || dirMatch.name.trim() === typed)) return { p: dirMatch, custom:false };
+    if(typed) return { p: { id:"custom", name:typed, biz:"", ceo:state.customPartner.ceo.trim(), phone:state.customPartner.phone.trim(), address:state.customPartner.address.trim() }, custom:true };
+    return { p:null, custom:false };
+  }
+
   function renderTransaction(){
     const mine = state.pharmacies.find(p => p.id === state.myPharmacyId);
     const partnerOptions = sortedPharmacies().filter(p => p.id !== state.myPharmacyId);
-    const partner = partnerOptions.find(p => p.id === state.selectedPartnerId);
+    const partner = resolvePartner().p;
     const total = state.items.reduce((s,it)=> s + (Number(it.qty)||0)*(Number(it.price)||0), 0);
     if(!mine) return `<p class="empty-msg">먼저 '내 약국 설정' 탭에서 우리 약국을 선택해 주세요.</p>`;
 
@@ -628,19 +655,23 @@ if(!isConfigured){
         <label><input type="radio" name="tx-type" value="receive" ${!isSupply?"checked":""}> 우리 약국이 공급받음 (매입/받음)</label>
         <label><input type="radio" name="tx-type" value="supply" ${isSupply?"checked":""}> 우리 약국이 공급 (매출/보냄)</label>
       </div>
-      <div class="partner-info" style="margin-bottom:16px;">
-        공급자: <strong>${supplierPharm ? esc(supplierPharm.name) : "(선택 안 됨)"}</strong> &nbsp;|&nbsp; 공급받는자: <strong>${receiverPharm ? esc(receiverPharm.name) : "(선택 안 됨)"}</strong>
-      </div>
+      <div class="partner-info" id="tx-summary" style="margin-bottom:16px;">${txSummaryHtml(supplierPharm, receiverPharm)}</div>
       <div class="grid2">
         <div class="field"><label>거래일자</label><input type="date" id="tx-date" value="${state.txDate}"></div>
         <div class="field">
           <label>상대 약국 (${isSupply?"공급받는자":"공급자"})</label>
-          ${partnerOptions.length === 0
-            ? `<p style="font-size:0.8rem; color:#94a3b8; border:1px dashed #cbd5e1; border-radius:6px; padding:8px 10px; margin:0;">디렉토리에 다른 약국이 아직 없습니다.</p>`
-            : `<input type="text" id="tx-partner-input" list="pharmacy-datalist" autocomplete="off" value="${partner ? esc(partner.name) : ''}" placeholder="약국명 입력">`}
+          <input type="text" id="tx-partner-input" list="pharmacy-datalist" autocomplete="off" value="${esc(state.partnerText || (partner ? partner.name : ''))}" placeholder="약국명 입력 (목록에 없어도 직접 입력 가능)">
         </div>
       </div>
-      ${partner ? `<div class="partner-info">${partner.ceo?`대표자: ${esc(partner.ceo)} &nbsp; `:""}${partner.phone?`전화: ${esc(partner.phone)} &nbsp; `:""}${partner.address?`주소: ${esc(partner.address)}`:""}</div>` : ""}
+      <details class="box" style="margin-bottom:10px;" ${state.customPartner.ceo||state.customPartner.phone||state.customPartner.address?"open":""}>
+        <summary style="cursor:pointer; font-size:0.85rem;">목록에 없는 약국이라면 정보 입력 (선택)</summary>
+        <p style="font-size:0.78rem; color:var(--muted); margin:6px 0;">위 칸에 목록에 없는 약국명을 직접 입력하면, 아래 내용이 명세서에 들어갑니다. 비워 두면 약국명만 나옵니다.</p>
+        <div class="field"><label>대표자</label><input type="text" id="cp-ceo" autocomplete="off" value="${esc(state.customPartner.ceo)}"></div>
+        <div class="field"><label>전화번호</label><input type="text" id="cp-phone" autocomplete="off" value="${esc(state.customPartner.phone)}"></div>
+        <div class="field"><label>주소</label><input type="text" id="cp-address" autocomplete="off" value="${esc(state.customPartner.address)}"></div>
+        <div class="checkline"><input type="checkbox" id="cp-register" ${state.customPartner.register?"checked":""}><label for="cp-register" style="margin:0;">이 약국을 공용 목록에도 등록 (다음부터 선택 가능)</label></div>
+      </details>
+      <div class="partner-info" id="tx-partner-detail" style="${partner ? "" : "display:none;"}">${partnerDetailHtml(partner)}</div>
 
       <h3 style="font-size:0.9rem; margin:22px 0 8px;">거래 품목</h3>
       <p style="font-size:0.78rem; color:${drugDataStatus==='ok' ? '#0f766e' : '#94a3b8'}; margin:0 0 8px;">
@@ -852,11 +883,24 @@ if(!isConfigured){
       const dateEl = document.getElementById("tx-date");
       if(dateEl) dateEl.addEventListener("change", e=>{ state.txDate = e.target.value; });
       const partnerInput = document.getElementById("tx-partner-input");
-      if(partnerInput) partnerInput.addEventListener("change", e=>{
-        const match = state.pharmacies.find(p => p.id !== state.myPharmacyId && (p.name||"").trim() === e.target.value.trim());
-        state.selectedPartnerId = match ? match.id : (e.target.value.trim() === "" ? "" : state.selectedPartnerId);
-        render();
+      if(partnerInput){
+        // 입력 중에는 화면을 다시 그리지 않고 값만 기록합니다(한글 입력 보호, 다운로드 버튼 클릭 보호).
+        const sync = ()=>{
+          const val = partnerInput.value.trim();
+          const match = state.pharmacies.find(p => p.id !== state.myPharmacyId && (p.name||"").trim() === val);
+          state.partnerText = partnerInput.value;
+          state.selectedPartnerId = match ? match.id : "";
+          refreshPartnerInfo();
+        };
+        partnerInput.addEventListener("input", sync);
+        partnerInput.addEventListener("change", sync);
+      }
+      [["cp-ceo","ceo"],["cp-phone","phone"],["cp-address","address"]].forEach(([id,key])=>{
+        const el = document.getElementById(id);
+        if(el) el.addEventListener("input", ()=>{ state.customPartner[key] = el.value; refreshPartnerInfo(); });
       });
+      const cpReg = document.getElementById("cp-register");
+      if(cpReg) cpReg.addEventListener("change", ()=>{ state.customPartner.register = cpReg.checked; });
       const noteEl = document.getElementById("tx-note");
       if(noteEl) noteEl.addEventListener("input", e=>{ state.txNote = e.target.value; });
       const addBtn = document.getElementById("add-item");
@@ -990,6 +1034,7 @@ if(!isConfigured){
   }
 
   async function fetchStamp(pharmacyId){
+    if(!pharmacyId || pharmacyId === "custom") return "";
     try{
       const doc = await db.collection("stamps").doc(pharmacyId).get();
       return doc.exists ? (doc.data().image || "") : "";
@@ -1008,9 +1053,10 @@ if(!isConfigured){
   async function exportExcel(){
     state.txError = "";
     const mine = state.pharmacies.find(p => p.id === state.myPharmacyId);
-    const partner = state.pharmacies.find(p => p.id === state.selectedPartnerId);
+    const resolved = resolvePartner();
+    const partner = resolved.p;
     if(!mine){ state.txError = "먼저 '내 약국 설정'에서 우리 약국을 선택해 주세요."; render(); return; }
-    if(!partner){ state.txError = "거래할 상대 약국을 선택해 주세요."; render(); return; }
+    if(!partner){ state.txError = "거래할 상대 약국명을 입력하거나 선택해 주세요."; render(); return; }
     const isSupply = state.txType === "supply";
     const supplier = isSupply ? mine : partner;
     const receiver = isSupply ? partner : mine;
@@ -1139,6 +1185,14 @@ if(!isConfigured){
       cloudSaved = true;
     }catch(e){
       console.warn("클라우드 저장에 실패했지만, 컴퓨터 다운로드는 정상적으로 완료되었습니다:", e);
+    }
+
+    if(resolved.custom && state.customPartner.register){
+      const exists = state.pharmacies.find(p => (p.name||"").replace(/\s/g,"") === partner.name.replace(/\s/g,""));
+      if(!exists){
+        try{ await db.collection("pharmacies").add({ name:partner.name, biz:"", ceo:partner.ceo, phone:partner.phone, address:partner.address }); }
+        catch(e){ console.warn("공용 목록 등록 실패", e); }
+      }
     }
 
     render();
