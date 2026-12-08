@@ -1143,7 +1143,10 @@ document.querySelectorAll('.highlight-prompt .copy-btn:not(.ja-copy)').forEach(f
 <style>
 .notice-back{position:fixed;inset:0;background:rgba(8,30,56,.55);z-index:3000;display:flex;align-items:center;justify-content:center;padding:20px;}
 .notice-back[hidden]{display:none;}
-.notice-box{background:#fff;border-radius:18px;max-width:420px;width:100%;padding:24px 22px 20px;box-shadow:0 12px 40px rgba(0,0,0,.3);border-top:6px solid var(--blue);}
+.notice-box{background:#fff;border-radius:18px;max-width:420px;width:100%;padding:24px 22px 20px;box-shadow:0 12px 40px rgba(0,0,0,.3);border-top:6px solid var(--blue);max-height:88vh;max-height:88dvh;display:flex;flex-direction:column;overflow:hidden;position:relative;}
+.notice-box #noticeNew,.notice-box #noticeLatest{overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0;flex:1 1 auto;}
+.notice-box #noticeOk{flex:none;}
+.notice-box .nb-x{position:absolute;top:8px;right:10px;width:36px;height:36px;margin:0;padding:0;background:transparent;color:#667;font-size:1.4rem;line-height:1;border-radius:50%;}
 .notice-box h3{margin:0 0 10px;font-size:1.15rem;color:var(--blue-dark);}
 .notice-box p{margin:0 0 10px;font-size:.95rem;line-height:1.7;word-break:keep-all;}
 .notice-box .nb-em{background:#eaf3fc;border-radius:10px;padding:10px 12px;color:var(--blue-dark);font-weight:700;}
@@ -1152,7 +1155,8 @@ document.querySelectorAll('.highlight-prompt .copy-btn:not(.ja-copy)').forEach(f
 </style>
 <div class="notice-back" id="noticeBack" hidden>
 <div class="notice-box" role="dialog" aria-modal="true" aria-labelledby="noticeTitle">
-<h3 id="noticeTitle">🆕 Daily 1 업데이트 안내</h3>
+<button type="button" class="nb-x" id="noticeX" aria-label="닫기">✕</button>
+<h3 id="noticeTitle" style="padding-right:30px;">🆕 Daily 1 업데이트 안내</h3>
 <div id="noticeNew">
 <p class="nb-sub" id="noticeLead" style="margin-top:0;"></p>
 <p class="nb-em" id="noticeItems"></p>
@@ -1199,6 +1203,8 @@ document.querySelectorAll('.highlight-prompt .copy-btn:not(.ja-copy)').forEach(f
   var base=mine||(!force?seen:'');
   var shown=ITEMS.filter(function(i){ return !base || i.v>base; });
   if(!force && seen && seen>=LATEST) return;
+  // 처음 오신 분(이 기기에서 확인 기록 없음)에게는 '업데이트' 팝업이 의미 없으니 띄우지 않아요
+  if(!force && !seen){ try{localStorage.setItem(SEEN,LATEST);}catch(e){} return; }
   if(force && mine && mine>=LATEST){
     document.getElementById('noticeTitle').textContent='✅ 최신 버전이에요';
     document.getElementById('noticeNew').hidden=true;
@@ -1213,6 +1219,7 @@ document.querySelectorAll('.highlight-prompt .copy-btn:not(.ja-copy)').forEach(f
   }
   function close(){ back.hidden=true; try{localStorage.setItem(KEY,'1'); if(!force) localStorage.setItem(SEEN,LATEST); else localStorage.setItem(ACK,String(Date.now()));}catch(e){} }
   document.getElementById('noticeOk').addEventListener('click',close);
+  document.getElementById('noticeX').addEventListener('click',close);
   back.addEventListener('click',function(e){ if(e.target===back) close(); });
   document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&!back.hidden) close(); });
   setTimeout(function(){ back.hidden=false; },600);
