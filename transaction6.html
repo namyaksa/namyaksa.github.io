@@ -325,6 +325,96 @@ if(!isConfigured){
     }
   }
 
+
+  // ===== 영문 자판 상태에서 쳐도 한글로 입력되게 하는 도우미 (두벌식) =====
+  // 웹페이지는 사용자의 한/영 상태를 직접 바꿀 수 없어서, 영문 자판으로 눌린 글쇠를 한글로 바꿔 줍니다.
+  const HG = (function(){
+    const CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ".split("");
+    const JUNG = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ".split("");
+    const JONG = ["","ㄱ","ㄲ","ㄳ","ㄴ","ㄵ","ㄶ","ㄷ","ㄹ","ㄺ","ㄻ","ㄼ","ㄽ","ㄾ","ㄿ","ㅀ","ㅁ","ㅂ","ㅄ","ㅅ","ㅆ","ㅇ","ㅈ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+    const KEY = {q:"ㅂ",w:"ㅈ",e:"ㄷ",r:"ㄱ",t:"ㅅ",y:"ㅛ",u:"ㅕ",i:"ㅑ",o:"ㅐ",p:"ㅔ",a:"ㅁ",s:"ㄴ",d:"ㅇ",f:"ㄹ",g:"ㅎ",h:"ㅗ",j:"ㅓ",k:"ㅏ",l:"ㅣ",z:"ㅋ",x:"ㅌ",c:"ㅊ",v:"ㅍ",b:"ㅠ",n:"ㅜ",m:"ㅡ",
+      Q:"ㅃ",W:"ㅉ",E:"ㄸ",R:"ㄲ",T:"ㅆ",O:"ㅒ",P:"ㅖ"};
+    const VCOMB = {"ㅗㅏ":"ㅘ","ㅗㅐ":"ㅙ","ㅗㅣ":"ㅚ","ㅜㅓ":"ㅝ","ㅜㅔ":"ㅞ","ㅜㅣ":"ㅟ","ㅡㅣ":"ㅢ"};
+    const CCOMB = {"ㄱㅅ":"ㄳ","ㄴㅈ":"ㄵ","ㄴㅎ":"ㄶ","ㄹㄱ":"ㄺ","ㄹㅁ":"ㄻ","ㄹㅂ":"ㄼ","ㄹㅅ":"ㄽ","ㄹㅌ":"ㄾ","ㄹㅍ":"ㄿ","ㄹㅎ":"ㅀ","ㅂㅅ":"ㅄ"};
+    const CSPLIT = {}; Object.keys(CCOMB).forEach(k=>{ CSPLIT[CCOMB[k]] = [k[0], k[1]]; });
+    const isV = j => JUNG.indexOf(j) >= 0;
+    function convert(raw){
+      let out = "", cho = null, jung = null, jong = null;
+      const flush = ()=>{
+        if(cho !== null && jung !== null){
+          out += String.fromCharCode(0xAC00 + (CHO.indexOf(cho)*21 + JUNG.indexOf(jung))*28 + (jong ? JONG.indexOf(jong) : 0));
+        }else if(cho !== null){ out += cho; }
+        else if(jung !== null){ out += jung; }
+        cho = jung = jong = null;
+      };
+      for(const ch of raw){
+        const j = KEY[ch];
+        if(!j){ flush(); out += ch; continue; }
+        if(isV(j)){
+          if(jung !== null && jong === null){
+            const c = VCOMB[jung + j];
+            if(c){ jung = c; } else { flush(); jung = j; }
+          }else if(cho !== null && jung === null){ jung = j; }
+          else if(cho !== null && jung !== null && jong !== null){
+            let keep = null, moved = jong;
+            if(CSPLIT[jong]){ keep = CSPLIT[jong][0]; moved = CSPLIT[jong][1]; }
+            jong = keep; flush(); cho = moved; jung = j;
+          }else{ flush(); jung = j; }
+        }else{
+          if(cho === null && jung === null){ cho = j; }
+          else if(cho !== null && jung === null){ flush(); cho = j; }
+          else if(cho === null && jung !== null){ flush(); cho = j; }
+          else if(jong === null){
+            if(JONG.indexOf(j) > 0){ jong = j; } else { flush(); cho = j; }
+          }else{
+            const c = CCOMB[jong + j];
+            if(c){ jong = c; } else { flush(); cho = j; }
+          }
+        }
+      }
+      flush();
+      return out;
+    }
+    return { convert, KEY };
+  })();
+
+  function attachHangulHelper(el){
+    if(!el || el._hg) return;
+    el._hg = true;
+    el._prefix = el.value; el._raw = "";
+    const apply = ()=>{
+      el.value = el._prefix + HG.convert(el._raw);
+      el._hgChanged = true;
+      el.dispatchEvent(new Event("input", { bubbles:true }));
+    };
+    el.addEventListener("keydown", e=>{
+      if(e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+      if(el.selectionStart !== el.selectionEnd || el.selectionEnd !== el.value.length) return; // 커서가 맨 끝일 때만
+      if(e.key === "Backspace"){
+        if(el._raw){ e.preventDefault(); el._raw = el._raw.slice(0,-1); apply(); }
+        return;
+      }
+      if(e.key && e.key.length === 1 && /[a-zA-Z]/.test(e.key)){
+        e.preventDefault();
+        el._raw += e.key;
+        apply();
+      }else if(e.key && e.key.length === 1){
+        // 숫자·공백 등은 그대로 입력하고, 그 앞까지를 확정 처리
+        el._prefix = el.value; el._raw = "";
+      }
+    });
+    el.addEventListener("input", e=>{
+      if(e.isTrusted){ el._prefix = el.value; el._raw = ""; } // 직접 입력/붙여넣기/한글 자판 입력
+    });
+    el.addEventListener("blur", ()=>{
+      el._prefix = el.value; el._raw = "";
+      if(el._hgChanged){ el._hgChanged = false; el.dispatchEvent(new Event("change", { bubbles:true })); }
+    });
+  }
+  function attachHangulHelpers(){
+    document.querySelectorAll("#mine-input, #tx-partner-input, #self-name, #cp-ceo, #f-name, #f-ceo").forEach(attachHangulHelper);
+  }
+
   function render(){
     renderAuthBox();
     const app = document.getElementById("app");
@@ -348,6 +438,7 @@ if(!isConfigured){
       });
     });
     if(!state.loading) attachTabListeners();
+    if(!state.loading) attachHangulHelpers();
   }
 
   function renderTab(){
