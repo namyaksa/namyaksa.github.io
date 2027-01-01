@@ -132,6 +132,9 @@
 </div>
 
 <script>
+// ★★★ 약가를 새로 반영할 때는 아래 날짜 한 줄만 고치세요 ★★★
+const DRUG_PRICE_DATE = "2027.1.1";
+// ★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★
 const firebaseConfig = {
   apiKey: "AIzaSyBmG73zVE8l7MJyO_tZ8LxSdTdh2Q49-n0",
   authDomain: "pharmshare-e0cbd.firebaseapp.com",
@@ -767,7 +770,7 @@ if(!isConfigured){
       <h3 style="font-size:0.9rem; margin:22px 0 8px;">거래 품목</h3>
       <p style="font-size:0.78rem; color:${drugDataStatus==='ok' ? '#0f766e' : '#94a3b8'}; margin:0 0 8px;">
         ${drugDataStatus==='ok'
-          ? `등록된 약가 데이터 ${drugPriceCount.toLocaleString('ko-KR')}개 품목과 일치하는 제품명을 입력하면 단가가 자동으로 채워집니다.`
+          ? `<strong>${DRUG_PRICE_DATE} 약가 반영</strong> · 등록된 약가 데이터 ${drugPriceCount.toLocaleString('ko-KR')}개 품목과 일치하는 제품명을 입력하면 단가가 자동으로 채워집니다.`
           : `약가 자동입력이 아직 연결되지 않았습니다.`}
       </p>
       <div class="table-scroll">
